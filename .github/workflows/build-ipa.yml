@@ -1,0 +1,75 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Run unit tests on iPhone Simulator
+        run: |
+          set -euo pipefail
+          SIM_ID=$(xcrun simctl list devices available iPhone | grep -Eo '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -n 1 || true)
+          if [ -n "$SIM_ID" ]; then
+            echo "Running tests on simulator: $SIM_ID"
+            xcodebuild test \
+              -project YuanCamera.xcodeproj \
+              -scheme YuanCamera \
+              -destination "platform=iOS Simulator,id=$SIM_ID" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_STYLE=Manual
+          else
+            echo "No available iPhone simulator found; skipping simulator tests."
+          fi
+
+      - name: Build unsigned Release app for iOS device
+        run: |
+          set -euo pipefail
+          xcodebuild build \
+            -project YuanCamera.xcodeproj \
+            -scheme YuanCamera \
+            -destination "generic/platform=iOS" \
+            -configuration Release \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_STYLE=Manual
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/YuanCamera.app"
+          test -d "$APP_PATH"
+          rm -rf Payload YuanCamera-Unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry YuanCamera-Unsigned.ipa Payload
+          ls -lh YuanCamera-Unsigned.ipa
+
+      - name: Upload YuanCamera-Unsigned.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YuanCamera-Unsigned-IPA
+          path: YuanCamera-Unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

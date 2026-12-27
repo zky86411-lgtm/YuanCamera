@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Generated Xcode project
+*.xcodeproj
+*.xcworkspace
+
+# Build artifacts
+build/
+DerivedData/
+Payload/
+*.ipa
+*.dSYM.zip
+*.dSYM
