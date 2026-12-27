@@ -79,12 +79,12 @@ public final class CameraEngine: NSObject, ObservableObject {
     @Published public private(set) var liveISO: Float = 0
     @Published public private(set) var liveShutterLabel: String = "—"
 
-    public let pipeline = FilmPipeline()
+    nonisolated(unsafe) public let pipeline = FilmPipeline()
     public let lutStore: LUTStore
 
     /// High-frequency callback fired on `processingQueue` so the MTKView renders live frames
     /// without triggering SwiftUI view body re-evaluations at 30/60 fps.
-    public var onPreviewImage: ((CIImage) -> Void)?
+    nonisolated(unsafe) public var onPreviewImage: ((CIImage) -> Void)?
 
     private let session = AVCaptureSession()
     private let photoOutput = AVCapturePhotoOutput()
@@ -93,22 +93,22 @@ public final class CameraEngine: NSObject, ObservableObject {
     private let processingQueue = DispatchQueue(label: "com.local.yuancamera.processing", qos: .userInitiated)
 
     // Accessed strictly on `sessionQueue`.
-    private var videoDevice: AVCaptureDevice?
+    nonisolated(unsafe) private var videoDevice: AVCaptureDevice?
     private var bayerRawPixelFormat: OSType?
     private var maxSupportedDimensions: CMVideoDimensions?
     private var isSessionConfigured = false
 
     // Synchronized snapshot for `processingQueue`.
-    private let snapshotLock = NSLock()
-    private var _renderSnapshot: RenderSnapshot
+    nonisolated(unsafe) private let snapshotLock = NSLock()
+    nonisolated(unsafe) private var _renderSnapshot: RenderSnapshot
 
     // Track in-flight captures strictly on `processingQueue` / main.
-    private let captureLock = NSLock()
-    private var pendingCaptures: [Int64: PendingCapture] = [:]
+    nonisolated(unsafe) private let captureLock = NSLock()
+    nonisolated(unsafe) private var pendingCaptures: [Int64: PendingCapture] = [:]
 
     private var bannerDismissTask: Task<Void, Never>?
     private var focusHideTask: Task<Void, Never>?
-    private var telemetryCounter = 0
+    nonisolated(unsafe) private var telemetryCounter = 0
 
     public init(lutStore: LUTStore) {
         self.lutStore = lutStore
@@ -216,7 +216,7 @@ public final class CameraEngine: NSObject, ObservableObject {
 
         // Video preview output routed to GPU/Metal pipeline
         videoOutput.videoSettings = [
-            kCVPixelFormatType_32BGRA as String: Int(kCVPixelFormatType_32BGRA)
+            kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)
         ]
         videoOutput.alwaysDiscardsLateVideoFrames = true
         videoOutput.setSampleBufferDelegate(self, queue: processingQueue)
@@ -546,7 +546,7 @@ public final class CameraEngine: NSObject, ObservableObject {
         }
     }
 
-    private func saveToPhotoLibrary(
+    nonisolated private func saveToPhotoLibrary(
         renderedData: Data,
         uniformType: UTType,
         dngData: Data?,
